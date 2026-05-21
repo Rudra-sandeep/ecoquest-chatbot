@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./ecoquest/backend
+    container_name: ecoquest-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - "./ecoquest/backend:/app"
+      - "./ecoquest/data:/app/data"
+      - "./ecoquest/knowledge_base:/app/knowledge_base"
+    environment:
+      - CHAT_AI_API_KEY=${CHAT_AI_API_KEY}
+      - CHAT_AI_BASE_URL=${CHAT_AI_BASE_URL:-https://chat-ai.academiccloud.de/v1}
+      - CHAT_AI_MODEL=${CHAT_AI_MODEL:-meta-llama-3.1-8b-instruct}
+      - DATABASE_URL=sqlite:///./data/ecoquest.db
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./ecoquest/frontend
+    container_name: ecoquest-frontend
+    ports:
+      - "8501:8501"
+    volumes:
+      - "./ecoquest/frontend:/app"
+    environment:
+      - API_URL=http://backend:8000
+    depends_on:
+      - backend
+    restart: unless-stopped
