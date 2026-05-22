@@ -5,7 +5,7 @@ import json
 import os
 from sqlalchemy.orm import Session
 from utils.llm import generate_question, evaluate_answer
-from utils.db import get_db, get_or_create_session
+from utils.db import get_db, get_or_create_topic_state
 
 app = FastAPI(title="EcoQuest API")
 
@@ -17,75 +17,126 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-class QuestionRequest(BaseModel):
-    content: str
+# --- Request Models ---
+class InitTopicRequest(BaseModel):
+    topic: str  # e.g., "solar" or "wind"
 
 class EvaluationRequest(BaseModel):
+    topic: str
     question: str
     correct_answer: str
     user_answer: str
 
 class ProgressUpdateRequest(BaseModel):
+    topic: str
     is_correct: bool
 
-@app.get("/api/state")
-def get_current_state(db: Session = Depends(get_db)):
-    session = get_or_create_session(db)
-    return {
-        "current_module_index": session.current_module_index,
-        "current_submodule_index": session.current_submodule_index,
-        "score": session.score
-    }
-
-@app.post("/api/state/reset")
-def reset_state(db: Session = Depends(get_db)):
-    session = get_or_create_session(db)
-    session.current_module_index = 0
-    session.current_submodule_index = 0
-    session.score = 0
-    db.commit()
-    return {"message": "Progress reset successfully"}
-
-@app.get("/api/course")
-def get_course_data():
-    path = os.path.join("knowledge_base", "solar_knowledge_base.json")
+# --- Helper Function ---
+def load_knowledge_base(topic: str):
+    """Loads the specific JSON knowledge base based on the chosen topic."""
+    path = os.path.join("knowledge_base", f"{topic}_knowledge_base.json")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail=f"Knowledge base for topic '{topic}' not found.")
     try:
         with open(path, "r") as f:
             return json.load(f)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"Failed to load knowledge base: {str(e)}")
+
+# --- Endpoints ---
+
+@app.get("/api/state/{topic}")
+def get_current_state(topic: str, db: Session = Depends(get_db)):
+    """Fetches progress for a specific user-selected topic."""
+    state = get_or_create_topic_state(db, topic)
+    return {
+        "energy_topic": state.energy_topic,
+        "current_module_index": state.current_module_index,
+        "current_lesson_index": state.current_lesson_index,
+        "is_in_revision_mode": state.is_in_revision_mode,
+        "failed_lessons": state.failed_lessons
+    }
+
+@app.post("/api/state/reset")
+def reset_state(req: InitTopicRequest, db: Session = Depends(get_db)):
+    """Resets progress for a specific topic."""
+    state = get_or_create_topic_state(db, req.topic)
+    state.current_module_index = 0
+    state.current_lesson_index = 0
+    state.is_in_revision_mode = 0
+    state.failed_lessons = ""
+    db.commit()
+    return {"message": f"Progress for {req.topic} reset successfully"}
+
+@app.get("/api/course/{topic}")
+def get_course_data(topic: str):
+    """Returns the full curriculum for a chosen topic."""
+    return load_knowledge_base(topic)
 
 @app.post("/api/generate-question")
-def api_generate_question(req: QuestionRequest):
-    return generate_question(req.content)
+def api_generate_question(req: InitTopicRequest, db: Session = Depends(get_db)):
+    """
+    Grabs the exact lesson text using the active topic context 
+    and DB state indexes, then prompts the strict AI engine.
+    """
+    state = get_or_create_topic_state(db, req.topic)
+    course = load_knowledge_base(req.topic)
+    
+    modules = course.get("modules", [])
+    
+    try:
+        current_module = modules[state.current_module_index]
+        submodules = current_module.get("submodules", [])
+        current_lesson = submodules[state.current_lesson_index]
+        content = current_lesson["content"]
+    except IndexError:
+        raise HTTPException(status_code=400, detail="Topic completed or invalid index position.")
+
+    return generate_question(content)
 
 @app.post("/api/evaluate-answer")
 def api_evaluate_answer(req: EvaluationRequest, db: Session = Depends(get_db)):
+    """Evaluates the user's answer and logs mistakes if they get it wrong."""
     result = evaluate_answer(req.question, req.correct_answer, req.user_answer)
-    if result.get("is_correct"):
-        session = get_or_create_session(db)
-        session.score += 10
-        db.commit()
+    
+    # If the user is incorrect, append this lesson index to failed_lessons tracking
+    if not result.get("is_correct"):
+        state = get_or_create_topic_state(db, req.topic)
+        current_idx = str(state.current_lesson_index)
+        
+        # Parse, append unique item, and save back as comma-separated string
+        failures = [x for x in state.failed_lessons.split(",") if x]
+        if current_idx not in failures:
+            failures.append(current_idx)
+            state.failed_lessons = ",".join(failures)
+            db.commit()
+            
     return result
 
 @app.post("/api/state/advance")
 def advance_lesson(req: ProgressUpdateRequest, db: Session = Depends(get_db)):
-    session = get_or_create_session(db)
-    with open(os.path.join("knowledge_base", "solar_knowledge_base.json"), "r") as f:
-        course = json.load(f)
+    """Advances the student based on active lesson counts within their topic choice."""
+    if not req.is_correct:
+        return {"status": "not_advanced", "message": "Answer must be correct to advance."}
+
+    state = get_or_create_topic_state(db, req.topic)
+    course = load_knowledge_base(req.topic)
+    
     modules = course.get("modules", [])
-    current_module = modules[session.current_module_index]
+    current_module = modules[state.current_module_index]
     submodules = current_module.get("submodules", [])
-    if session.current_submodule_index < len(submodules) - 1:
-        session.current_submodule_index += 1
-    elif session.current_module_index < len(modules) - 1:
-        session.current_module_index += 1
-        session.current_submodule_index = 0
+    
+    if state.current_lesson_index < len(submodules) - 1:
+        state.current_lesson_index += 1
+    elif state.current_module_index < len(modules) - 1:
+        state.current_module_index += 1
+        state.current_lesson_index = 0
     else:
-        return {"status": "completed", "message": "Course fully completed!"}
+        return {"status": "completed", "message": f"{req.topic.capitalize()} track fully completed!"}
+        
     db.commit()
     return {
         "status": "advanced",
-        "current_module_index": session.current_module_index,
-        "current_submodule_index": session.current_submodule_index
+        "current_module_index": state.current_module_index,
+        "current_lesson_index": state.current_lesson_index
     }

@@ -28,6 +28,9 @@ services:
       - "./ecoquest/frontend:/app"
     environment:
       - API_URL=http://backend:8000
+      - CHAT_AI_API_KEY=${CHAT_AI_API_KEY}
+      - CHAT_AI_BASE_URL=${CHAT_AI_BASE_URL:-https://chat-ai.academiccloud.de/v1}
+      - CHAT_AI_MODEL=${CHAT_AI_MODEL:-meta-llama-3.1-8b-instruct}
     depends_on:
       - backend
     restart: unless-stopped
