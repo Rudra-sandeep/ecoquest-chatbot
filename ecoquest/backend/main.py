@@ -21,6 +21,10 @@ app.add_middleware(
 class InitTopicRequest(BaseModel):
     topic: str  # e.g., "solar" or "wind"
 
+class ResetTopicRequest(BaseModel):
+    topic: str
+    mode: str = "total"  # "total" or "module"
+
 class EvaluationRequest(BaseModel):
     topic: str
     question: str
@@ -58,15 +62,22 @@ def get_current_state(topic: str, db: Session = Depends(get_db)):
     }
 
 @app.post("/api/state/reset")
-def reset_state(req: InitTopicRequest, db: Session = Depends(get_db)):
-    """Resets progress for a specific topic."""
+def reset_state(req: ResetTopicRequest, db: Session = Depends(get_db)):
+    """Resets progress to either absolute step zero or back to the start of the current module."""
     state = get_or_create_topic_state(db, req.topic)
-    state.current_module_index = 0
-    state.current_lesson_index = 0
-    state.is_in_revision_mode = 0
-    state.failed_lessons = ""
+    
+    if req.mode == "module":
+        state.current_lesson_index = 0
+        message = f"Restarted Module {state.current_module_index + 1} from scratch! Let's conquer it this time."
+    else:
+        state.current_module_index = 0
+        state.current_lesson_index = 0
+        state.is_in_revision_mode = 0
+        state.failed_lessons = ""
+        message = f"Reset your entire {req.topic.capitalize()} track back to the very beginning!"
+        
     db.commit()
-    return {"message": f"Progress for {req.topic} reset successfully"}
+    return {"message": message}
 
 @app.get("/api/course/{topic}")
 def get_course_data(topic: str):
@@ -75,13 +86,9 @@ def get_course_data(topic: str):
 
 @app.post("/api/generate-question")
 def api_generate_question(req: InitTopicRequest, db: Session = Depends(get_db)):
-    """
-    Grabs the exact lesson text using the active topic context 
-    and DB state indexes, then prompts the strict AI engine.
-    """
+    """Grabs active lesson text context and prompts the AI engine."""
     state = get_or_create_topic_state(db, req.topic)
     course = load_knowledge_base(req.topic)
-    
     modules = course.get("modules", [])
     
     try:
@@ -99,12 +106,9 @@ def api_evaluate_answer(req: EvaluationRequest, db: Session = Depends(get_db)):
     """Evaluates the user's answer and logs mistakes if they get it wrong."""
     result = evaluate_answer(req.question, req.correct_answer, req.user_answer)
     
-    # If the user is incorrect, append this lesson index to failed_lessons tracking
     if not result.get("is_correct"):
         state = get_or_create_topic_state(db, req.topic)
         current_idx = str(state.current_lesson_index)
-        
-        # Parse, append unique item, and save back as comma-separated string
         failures = [x for x in state.failed_lessons.split(",") if x]
         if current_idx not in failures:
             failures.append(current_idx)
