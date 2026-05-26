@@ -35,6 +35,9 @@ class ProgressUpdateRequest(BaseModel):
     topic: str
     is_correct: bool
 
+class IntentRequest(BaseModel):
+    user_text: str
+
 # --- Helper Function ---
 def load_knowledge_base(topic: str):
     """Loads the specific JSON knowledge base based on the chosen topic."""
@@ -144,3 +147,9 @@ def advance_lesson(req: ProgressUpdateRequest, db: Session = Depends(get_db)):
         "current_module_index": state.current_module_index,
         "current_lesson_index": state.current_lesson_index
     }
+
+@app.post("/api/intent")
+def api_classify_intent(req: IntentRequest):
+    """Exposes intent classification to the frontend securely."""
+    from utils.intent import classify_intent
+    return classify_intent(req.user_text)

@@ -2,7 +2,6 @@ import streamlit as st
 import requests
 import os
 import random
-from intent import classify_intent
 
 API_URL = os.getenv("API_URL", "http://backend:8000")
 
@@ -151,8 +150,8 @@ if user_message:
         st.rerun()
 
     with st.spinner("🤖 Thinking..."):
-        # 1. Check user intent
-        intent = classify_intent(user_message)
+        # 1. Check user intent via the backend API
+        intent = fetch_api("/api/intent", "POST", {"user_text": user_message})
         new_topic = intent.get("new_topic")
 
         # Properly catch and output the exact custom failure string from intent.py
