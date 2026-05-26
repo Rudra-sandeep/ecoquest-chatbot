@@ -2,7 +2,7 @@ import os
 from sqlalchemy import create_engine, Column, Integer, String
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data/ecoquest.db")
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///../data/ecoquest.db")
 
 # Ensure the data directory folder exists
 os.makedirs(os.path.dirname(DATABASE_URL.replace("sqlite:///", "")), exist_ok=True)
