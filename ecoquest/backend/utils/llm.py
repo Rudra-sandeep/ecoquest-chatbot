@@ -14,7 +14,8 @@ except Exception:
 client = (
     OpenAI(
         api_key=os.getenv("CHAT_AI_API_KEY"),
-        base_url=os.getenv("CHAT_AI_BASE_URL")
+        base_url=os.getenv("CHAT_AI_BASE_URL"),
+        timeout=45.0,
     )
     if OpenAI is not None
     else None

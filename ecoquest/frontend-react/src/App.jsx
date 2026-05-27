@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const getApiUrl = () => {
+  const configured = import.meta.env.VITE_API_URL?.trim();
+  if (configured) return configured.replace(/\/$/, "");
+
   const hostname = window.location.hostname;
   if (hostname.includes("github.dev") || hostname.includes("app.github.dev")) {
     return `https://${hostname.replace("-5173", "-8000")}`;
   }
-  return import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+  return "";
 };
 
 const API_URL = getApiUrl();
@@ -18,12 +22,26 @@ const uuid = () =>
 const fetchAPI = async (endpoint, method = "GET", data = null) => {
   const options = { method, headers: { "Content-Type": "application/json" } };
   if (data) options.body = JSON.stringify(data);
-  const response = await fetch(`${API_URL}${endpoint}`, options);
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || `Backend request failed: ${response.statusText}`);
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 60000);
+  options.signal = controller.signal;
+
+  try {
+    const response = await fetch(`${API_URL}${endpoint}`, options);
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || `Backend request failed: ${response.statusText}`);
+    }
+    return response.json();
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Request timed out. The backend may still be starting — wait a few seconds and try again.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
   }
-  return response.json();
 };
 
 const STARTER_MESSAGE =
