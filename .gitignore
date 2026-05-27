@@ -1,6 +1,28 @@
 .env
 __pycache__/
 *.py[cod]
-node_modules/
-dist/
 .DS_Store
+
+# Python virtual environments and runtime caches
+.venv/
+venv/
+**/.venv/
+**/venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+**/__pycache__/
+*.sqlite3
+*.db-journal
+
+# JavaScript build artifacts
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Local runtime state
+logs/
+tmp/
+*.log

@@ -1,0 +1,121 @@
+{
+  "tested_at": "2026-05-27T20:20:00.189Z",
+  "base_url": "http://localhost:5173",
+  "api_url": "http://localhost:8000",
+  "total_screenshots": 17,
+  "results": [
+    {
+      "step": 1,
+      "file": "01-home-light-welcome.png",
+      "caption": "Welcome screen with quick-start chips (light mode)",
+      "status": "pass"
+    },
+    {
+      "step": 2,
+      "file": "02-home-dark-mode.png",
+      "caption": "Welcome screen in dark mode",
+      "status": "pass"
+    },
+    {
+      "step": 3,
+      "file": "03-sidebar-closed.png",
+      "caption": "Sidebar closed with reopen control visible",
+      "status": "pass"
+    },
+    {
+      "step": 4,
+      "file": "04-sidebar-reopened.png",
+      "caption": "Sidebar reopened from floating button",
+      "status": "pass"
+    },
+    {
+      "step": 5,
+      "file": "05-sidebar-new-chat.png",
+      "caption": "New chat created in sidebar",
+      "status": "pass"
+    },
+    {
+      "step": 6,
+      "file": "06-solar-topic-started.png",
+      "caption": "Solar track started with first quiz question",
+      "status": "pass"
+    },
+    {
+      "step": 7,
+      "file": "07-solar-wrong-answer.png",
+      "caption": "Solar track after incorrect answer",
+      "status": "pass"
+    },
+    {
+      "step": 8,
+      "file": "08-solar-hint-requested.png",
+      "caption": "Hint requested during Solar lesson",
+      "status": "pass"
+    },
+    {
+      "step": 9,
+      "file": "09-solar-recap-requested.png",
+      "caption": "Recap requested for Solar progress",
+      "status": "pass"
+    },
+    {
+      "step": 10,
+      "file": "10-wind-topic-started.png",
+      "caption": "Wind track started",
+      "status": "pass"
+    },
+    {
+      "step": 11,
+      "file": "11-hydro-topic-started.png",
+      "caption": "Hydro track started",
+      "status": "pass"
+    },
+    {
+      "step": 12,
+      "file": "12-solar-resumed-via-text.png",
+      "caption": "Solar track resumed via text command",
+      "status": "pass"
+    },
+    {
+      "step": 13,
+      "file": "13-reset-module.png",
+      "caption": "Reset module command executed",
+      "status": "pass"
+    },
+    {
+      "step": 14,
+      "file": "14-reset-track.png",
+      "caption": "Reset track command executed",
+      "status": "pass"
+    },
+    {
+      "step": 15,
+      "file": "15-general-greeting.png",
+      "caption": "General greeting in chat",
+      "status": "pass"
+    },
+    {
+      "step": 16,
+      "file": "16-sidebar-switch-chat.png",
+      "caption": "Switching between saved chats",
+      "status": "pass"
+    },
+    {
+      "step": 17,
+      "file": "17-final-light-mode.png",
+      "caption": "Final state in light mode",
+      "status": "pass"
+    },
+    {
+      "step": "api-check",
+      "file": null,
+      "caption": "Backend API health via /api/v1/chat/message",
+      "status": "pass",
+      "detail": {
+        "ok": true,
+        "topic": "solar",
+        "state": "awaiting_answer"
+      }
+    }
+  ]
+}
