@@ -16,6 +16,16 @@ const API_URL = getApiUrl();
 const SESSIONS_KEY = "ecoquest_sessions";
 const ACTIVE_KEY = "ecoquest_active_chat";
 
+function getParticipationId() {
+  const params = new URLSearchParams(window.location.search);
+  const fromLink =
+    params.get("participation_id") ||
+    params.get("participationId") ||
+    params.get("pid");
+  const value = fromLink?.trim();
+  return value || uuid();
+}
+
 const uuid = () =>
   window.crypto?.randomUUID?.() || `chat-${Math.random().toString(36).slice(2)}-${Date.now()}`;
 
@@ -104,15 +114,9 @@ function freshSession() {
   };
 }
 
-function loadSessions() {
-  try {
-    const raw = localStorage.getItem(SESSIONS_KEY);
-    if (!raw) return [freshSession()];
-    const parsed = JSON.parse(raw);
-    return parsed.length ? parsed : [freshSession()];
-  } catch {
-    return [freshSession()];
-  }
+function createBootstrapState() {
+  const session = freshSession();
+  return { sessions: [session], activeId: session.id };
 }
 
 function deriveTitle(session) {
@@ -168,6 +172,7 @@ function ChatSidebar({
   sessions,
   activeId,
   darkMode,
+  participationId,
   onNewChat,
   onSelectChat,
   onDeleteChat,
@@ -228,6 +233,10 @@ function ChatSidebar({
       </div>
 
       <div className="sidebar-bottom">
+        <div className="participation-id-card">
+          <span className="participation-id-label">Participation ID</span>
+          <span className="participation-id-value">{participationId}</span>
+        </div>
         <button type="button" className="sidebar-settings-btn" onClick={onToggleTheme}>
           <Icon name={darkMode ? "light_mode" : "dark_mode"} size={20} />
           <span>{darkMode ? "Light mode" : "Dark mode"}</span>
@@ -237,6 +246,8 @@ function ChatSidebar({
   );
 }
 
+const bootstrapState = createBootstrapState();
+
 export default function App() {
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem("ecoquest_theme");
@@ -244,13 +255,8 @@ export default function App() {
     return window.matchMedia("(prefers-color-scheme: dark)").matches;
   });
 
-  const [sessions, setSessions] = useState(loadSessions);
-  const [activeId, setActiveId] = useState(() => {
-    const saved = localStorage.getItem(ACTIVE_KEY);
-    const loaded = loadSessions();
-    if (saved && loaded.some((s) => s.id === saved)) return saved;
-    return loaded[0].id;
-  });
+  const [sessions, setSessions] = useState(bootstrapState.sessions);
+  const [activeId, setActiveId] = useState(bootstrapState.activeId);
 
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -277,26 +283,19 @@ export default function App() {
     mode,
   } = active;
 
-  const userId = useMemo(() => {
-    const cached = localStorage.getItem("ecoquest_user_id");
-    if (cached) return cached;
-    const created = uuid();
-    localStorage.setItem("ecoquest_user_id", created);
-    return created;
+  const userId = useMemo(() => getParticipationId(), []);
+
+  useEffect(() => {
+    localStorage.removeItem(SESSIONS_KEY);
+    localStorage.removeItem(ACTIVE_KEY);
+    localStorage.removeItem("ecoquest_session_id");
+    localStorage.removeItem("ecoquest_user_id");
   }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
     localStorage.setItem("ecoquest_theme", darkMode ? "dark" : "light");
   }, [darkMode]);
-
-  useEffect(() => {
-    localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-    localStorage.setItem(ACTIVE_KEY, activeId);
-    if (backendSessionId) {
-      localStorage.setItem("ecoquest_session_id", backendSessionId);
-    }
-  }, [sessions, activeId, backendSessionId]);
 
   useEffect(() => {
     localStorage.setItem("ecoquest_sidebar_open", String(sidebarOpen));
@@ -401,6 +400,7 @@ export default function App() {
         sessions={sessions}
         activeId={activeId}
         darkMode={darkMode}
+        participationId={userId}
         onNewChat={startNewChat}
         onSelectChat={selectChat}
         onDeleteChat={deleteChat}
@@ -415,6 +415,7 @@ export default function App() {
             sessions={sessions}
             activeId={activeId}
             darkMode={darkMode}
+            participationId={userId}
             onNewChat={startNewChat}
             onSelectChat={selectChat}
             onDeleteChat={deleteChat}
@@ -453,6 +454,10 @@ export default function App() {
             </div>
           </div>
           <div className="chat-header-right">
+            <div className="participation-id-pill">
+              <span className="participation-id-label">ID</span>
+              <span className="participation-id-value">{userId}</span>
+            </div>
             {topic && (
               <div className="module-track">
                 <div className="module-track-bar">
